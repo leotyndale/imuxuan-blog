@@ -1,0 +1,77 @@
+# Search Engines & AI Search / LLM Crawlers Welcome
+# LLMs.txt: https://blog.imuxuan.com/llms.txt
+# Full Corpus: https://blog.imuxuan.com/llms-full.txt
+
+User-agent: Googlebot
+Allow: /
+
+User-agent: GoogleOther
+Allow: /
+
+User-agent: Google-CloudVertexBot
+Allow: /
+
+User-agent: GrokBot
+Allow: /
+
+User-agent: xAI-Bot
+Allow: /
+
+User-agent: OAI-SearchBot
+Allow: /
+
+User-agent: ChatGPT-User
+Allow: /
+
+User-agent: GPTBot
+Allow: /
+
+User-agent: PerplexityBot
+Allow: /
+
+User-agent: Perplexity-User
+Allow: /
+
+User-agent: ClaudeBot
+Allow: /
+
+User-agent: Claude-SearchBot
+Allow: /
+
+User-agent: Claude-User
+Allow: /
+
+User-agent: Google-Extended
+Allow: /
+
+User-agent: Applebot-Extended
+Allow: /
+
+User-agent: Meta-ExternalAgent
+Allow: /
+
+User-agent: Bytespider
+Allow: /
+
+User-agent: bingbot
+Allow: /
+
+User-agent: YandexBot
+Allow: /
+
+User-agent: *
+Allow: /wp-admin/admin-ajax.php
+Allow: /wp-content/themes/
+Allow: /wp-content/plugins/
+Allow: /wp-content/uploads/
+Allow: /llms.txt
+Allow: /llms-full.txt
+Disallow: /wp-admin/
+Disallow: /wp-includes/
+Disallow: /cgi-bin/
+Disallow: /trackback/
+Disallow: /search/
+Disallow: /?s=*
+Disallow: /?r=*
+
+Sitemap: https://blog.imuxuan.com/sitemap.xml

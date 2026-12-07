@@ -1,0 +1,1294 @@
+# ForDeer (blog.imuxuan.com) — 完整文章与页面正文库
+
+作者：李良逸 (ForDeer / 箫阑玉碎) | 关联社区：https://imuxuan.com/
+
+---
+
+## 留言板
+
+- URL: https://blog.imuxuan.com/%e7%95%99%e8%a8%80%e6%9d%bf
+- 发布日期: 2018-11-19 | 更新日期: 2018-11-19
+
+😊
+
+---
+
+## 文章归档
+
+- URL: https://blog.imuxuan.com/%e6%96%87%e7%ab%a0%e5%bd%92%e6%a1%a3
+- 发布日期: 2018-06-27 | 更新日期: 2018-06-27
+
+
+
+---
+
+## 李良逸
+
+- URL: https://blog.imuxuan.com/about
+- 发布日期: 2015-12-19 | 更新日期: 2023-04-02
+
+  
+我叫李良逸，良逸是我的笔名，箫阑玉碎也是我的笔名。
+ 
+
+我喜欢折腾。
+
+2008年，初中校内文学社，沐暄诞生了。
+后来，沐暄孕育了沐暄文学联盟、沐暄网、《雾林》杂志、沐暄网络电台、散文集和20余家联合社群，与《花火》、榕树下等媒体平台建立了长期合作关系。
+还曾号称为“全球最大的中文网络文学联盟”。
+2010年，沐暄网入围了“全球中文论坛100强”。
+如今，他已经十余岁了，虽然沉睡了。
+但总有一缕曙光，穿越迷茫，陪我们到天亮。
+谢谢筱嫣，留给我的最感动我的礼物  写给不断加入沐暄的所有孩子
+  
+
+我喜欢旅游
+
+从大二开始，到今天，成功徒步打卡了五岳，也我走过了中国所有的省、直辖市、自治区。
+  
+
+ 
+
+我喜欢写作
+
+初二，我完成了23万字的长篇小说《嵬魅枯影》
+
+  
+  
+豆瓣链接
+  
+  
+
+  
+  
+初三，我发布了散文集《青春进行时》，它让我登上了《城市晚报》头版。
+
+  
+  
+豆瓣链接
+  
+  
+
+  
+  
+路漫漫其修远兮，吾将上下而求索
+ 
+
+这是我的家 http://imuxuan.com/
+  
+Github
+
+简书
+
+掘金
+
+CSDN
+
+微博
+
+ 
+
+ 
+
+I’m Li Liangyi, Liangyi is my pen name, and Xiaolan Yusui is also my pen name.
+ 
+
+I like tossing
+
+In 2008, the junior high school literary society, Muxuan —— Bath Warmth was born.
+
+Later, Muxuan gave birth to Muxuan Literature Alliance, Muxuan website, "Foggy Forest" magazine, Muxuan Internet Radio, essay collection and more than 20 joint communities, and established long-term cooperation with Hua Huo, Rongshuxia and other media platforms relationship.
+
+In 2010, Muxuan website was among the top 100 most influential Chinese forums in the world
+
+Today, he is ten years old, although he has fallen.
+
+There is always a light, through the confusion, to accompany you to dawn.
+
+Thank you, Xiaoyan, the most touching gift for me.
+
+Write to all the friends who are constantly joining Muxuan.
+ 
+
+I like to travel
+
+From the sophomore year to today, I have successfully scored the Five Great Mountains on foot, and I have traveled all the provinces in mainland China.
+  
+
+ 
+
+I like writing
+
+In the second day of the second year, I completed the 230,000-word novel "The Devil's Shadow"
+
+  
+  
+In the third day, I released the essay collection "Youth Time", which made me on the front page of "City Evening News".
+
+  
+  
+Although I have all failed.
+ 
+
+This is my home! http://imuxuan.com/
+  
+Github
+
+简书
+
+掘金
+
+CSDN
+
+微博
+
+---
+
+## DeepSeek-R1 / Qwen2.5 7B/32B/70B 显存需求怎么算？量化、KV Cache 与 GPU 选型实战
+
+- URL: https://blog.imuxuan.com/archives/132
+- 发布日期: 2026-11-27 | 更新日期: 2026-11-27
+
+无论是本地用 Ollama / vLLM 部署 DeepSeek-R1、Qwen2.5，还是在云端租用 GPU 实例跑推理服务，最常遇到的第一个问题就是：“这张显卡到底能不能装下这个模型？上下文开到 32K 会不会爆显存？”
+
+很多同学只按“参数量 × 精度字节数”粗略估算，结果一开长上下文或者并发请求就直接 CUDA out of memory。本文结合实际部署经验，把大模型显存计算的完整公式、常见模型速查表以及避坑经验一次讲透；如果你需要针对具体模型和上下文长度做即时测算，可以直接使用我写的纯前端 LLM 大模型显存计算器（纯本地计算，零上传）。
+
+一、大模型显存占用的 3 个核心组成部分
+
+推理阶段的总显存占用（VRAM）由三部分相加构成：
+
+总显存 ≈ 模型权重显存 + KV Cache 显存 + 推理框架与 CUDA 运行时开销（约 10%～20%）
+
+  1. 模型权重（Weights）：参数量（B）× 单参数字节数。常见精度下，FP16/BF16 为 2 Bytes，INT8/Q8_0 为 1 Byte，4-bit 量化（如 Q4_K_M / AWQ / GPTQ）约为 0.55～0.6 Bytes（含量化缩放因子开销）。
+  2. KV Cache（上下文缓存）：随上下文长度（Context Length）和并发数（Batch Size）线性增长。以 32B 模型、FP16 KV Cache 为例，每增加 8K 上下文往往会额外吃掉 2～4 GB 显存（开启 GQA 分组查询注意力的模型如 Qwen2.5 / Llama-3 会明显省显存，而 MHA 模型则会更高）。
+  3. 框架与激活值开销：PyTorch / CUDA Context 本身会占约 0.5～1.5 GB 显存，再加上前向计算时的临时激活值，建议至少预留 15% 的安全余量。
+
+二、常见开源模型显存需求与 GPU 选型速查表
+
+下表按 8K 上下文、单并发推理 口径估算（已计入约 15% 运行时余量）：
+
+  
+    
+      模型规模
+      FP16 (16-bit)
+      Q8_0 (8-bit)
+      Q4_K_M (4-bit)
+      推荐显卡 / 云端配置
+    
+  
+  
+    
+      7B / 8B（Qwen2.5-7B / R1-8B）
+      ~18 GB
+      ~10 GB
+      ~6 GB
+      RTX 4060 Ti 16G / RTX 3090 / 4090
+    
+    
+      14B（Qwen2.5-14B / R1-14B）
+      ~32 GB
+      ~18 GB
+      ~10.5 GB
+      RTX 4070 Ti 16G (Q4) / RTX 4090 24G
+    
+    
+      32B（Qwen2.5-32B / R1-32B）
+      ~74 GB
+      ~38 GB
+      ~22 GB
+      单张 RTX 4090 24G (Q4) / A100 80G (FP16)
+    
+    
+      70B / 72B（Llama-3.3-70B / Qwen2.5-72B）
+      ~160 GB
+      ~82 GB
+      ~44 GB
+      双卡 RTX 4090 48G (Q4) / 双卡 A100 80G (FP16)
+    
+    
+      671B MoE（DeepSeek-R1 满血版）
+      ~1.5 TB
+      ~760 GB
+      ~404 GB
+      8×H100/H200 或直接调用云端 API
+    
+  
+
+如果你想自定义参数量（如 27B、110B）、量化位数和长上下文长度，可以在 在线 LLM 显存计算器 中拖动滑块实时查看结果。
+
+三、部署实操中最容易踩的 3 个坑
+
+1. 忽视“长上下文”导致的 KV Cache 膨胀
+
+很多人在 24GB 显存的 RTX 4090 上跑 32B-Q4 模型，刚启动时只占 19GB 很正常，但一旦把上下文开到 32K 或 64K，或者用 vLLM 开高并发，KV Cache 会瞬间把剩下的 5GB 吃光。生产环境建议开启 kv_cache_dtype="fp8" 或适当限制 --max-model-len。
+
+2. 算不清“自己部署”还是“直接买 API”更划算
+
+对于调用频率不高的场景（例如日均 100 万 Token 以内），自建 GPU 机器的闲置电费与折旧往往远高于按量付费 API。建议先用 AI Token 费用估算器 对比主流模型的输入/输出月度账单，再决定是否上独立 GPU。
+
+3. 忽略几十 GB 模型权重的下载耗时
+
+一个 32B-Q4 模型约 20GB，70B-FP16 更是超过 140GB。拉取镜像前可以先用 网络带宽下载时间计算器 换算实际 Mbps 与下载分钟数，避免在低带宽云主机上等半天。
+
+四、云端 GPU 与开发工具推荐
+
+如果本地显存不够又想稳定跑 32B/70B 推理或做微调实验，建议结合实际并发与上下文长度，按需对比主流云端 GPU 实例或按量 API 方案。
+
+同时，我把日常开发与 AI 算力测算用到的 25 款小工具（显存计算、Token 计费、图片本地压缩、JWT/正则调试、CIDR 子网计算等）整理到了 Imuxuan DevTools 工具箱，全部纯前端在浏览器本地运行，无登录门槛、零数据上传，欢迎收藏备用。
+
+---
+
+## One Brand, Seventeen Stars: Inside China’s Contemporary Banquet Renaissance
+
+- URL: https://blog.imuxuan.com/archives/130
+- 发布日期: 2026-11-26 | 更新日期: 2026-11-26
+
+Ask international travelers to name China’s most influential restaurant group of the past decade, and one name surfaces repeatedly across Hong Kong, Shanghai, Beijing, Chengdu, and Taizhou: Xin Rong Ji (新荣记) and its sister houses. In my own twelve-year dining record, twelve matched Xin Rong Ji venues alone account for 17 Michelin stars—ranging from the three-star dining rooms in Beijing (Xinyuan South Road) and Chengdu to two-star tables in Shanghai (West Nanjing Road) and Beijing (Jingji, 京季荣派官府菜), plus one-star outposts in Hong Kong, Shenzhen, Hangzhou, and its spiritual home in Linhai, Taizhou.
+
+Why does a group rooted in coastal Zhejiang seafood translate so effortlessly from a third-tier coastal prefecture to the financial capitals of Asia? The answer lies in supply-chain obsession disguised as effortless hospitality. Where many luxury Chinese restaurants compete on rare dried goods or theatrical plating, Xin Rong Ji built its reputation around hyper-local East China Sea wild yellow croaker, winter-sweetened taro, hand-pulled rice cakes, and humble crispy-skinned squab—disciplined by an almost industrial rigor over cold-chain timing.
+
+Yet China’s contemporary fine-dining boom is far broader than any single group. Across my recent 2024–2026 chronicles in ÉTOILE—from Lamdre (兰斋) and Cai Yi Xuan (采逸轩) in Beijing to Huaiyang Delights (三月·醉淮扬) in Shanghai, The Eight (8餐厅) and Zi Yat Heen (紫逸轩) in Macau, and 8½ Otto e Mezzo Bombana in Hong Kong—a new generation of Chinese dining rooms is reconciling regional heritage with global pacing. A tasting menu in Beijing now moves seamlessly between fermented tofu-skin tarts, twenty-year-aged Shaoxing reductions, and Burgundy pairings without losing its regional soul.
+
+For international diners, the lesson from 354 stars across Greater China is clear: Chinese fine dining is no longer an exception inside Western guides—it is rewriting what global fine dining looks like.
+
+---
+
+## From Arpège to King’s Joy (京兆尹): What 17 Michelin Green Stars Taught Me About Luxury Without Excess
+
+- URL: https://blog.imuxuan.com/archives/129
+- 发布日期: 2026-11-26 | 更新日期: 2026-11-26
+
+For decades, the vocabulary of three-star dining revolved around scarcity: white truffles flown overnight, blue lobster, caviar tins, and butter-glazed reductions. Yet across my 384 Michelin-starred meals, one of the quietest—and most structurally ambitious—shifts of the past five years has been the rise of the Michelin Green Star, awarded for culinary excellence paired with verifiable environmental stewardship.
+
+Among the venues in my ÉTOILE almanac, 17 hold Michelin Green Stars, and four of them sit simultaneously at the absolute pinnacle of three-star gastronomy: Alain Passard’s Arpège in Paris (three stars since 1996, Green Star 2021–2026), Richard Ekkebus’s Amber at The Landmark Mandarin Oriental in Hong Kong (three stars, Green Star 2022–2026), Stefan Stiller’s Taian Table in Shanghai (three stars, Green Star 2022–2026), and King’s Joy (京兆尹) beside Beijing’s Yonghegong Lama Temple (three stars, Green Star 2021–2026). Alongside two-star pioneers like NARISAWA in Tokyo and Restaurant David Toutain in Paris, and one-star leaders like Haoma in Bangkok, Feuille and Roganic in Hong Kong, and LATURE in Tokyo, these kitchens form a remarkable global laboratory.
+
+What unites them is not austerity, but precision. At Arpège, vegetables pulled from Passard’s own gardens are roasted, glazed, and layered with the patience traditionally reserved for game. At King’s Joy in Beijing, a 100% vegetarian tasting menu transforms seasonal Chinese mushrooms, wild mountain greens, and fermented broths into courses whose depth rivals classical imperial banquet cooking. At Amber in Hong Kong, stripping away traditional French dairy and refined sugar forced the kitchen to extract umami from seaweeds, nuts, and slow fermentation—turning constraint into a sharper culinary signature.
+
+Visiting these 17 Green Star kitchens across Greater China, Japan, Europe, Korea, and Southeast Asia dismantled the myth that sustainability dilutes luxury. On the contrary: when a chef can no longer hide behind imported luxury proteins, every millimeter of knife work, temperature control, and terroir sourcing becomes transparent. Sustainability, done seriously, is not a moral footnote on a menu—it is the hardest technical discipline in modern fine dining.
+
+---
+
+## Twelve Years, 579 Stars: Why I Built an Open-Source Almanac of Michelin and 50 Best Memories
+
+- URL: https://blog.imuxuan.com/archives/128
+- 发布日期: 2026-11-26 | 更新日期: 2026-11-26
+
+When you dine at a three-Michelin-star counter for the first time, the memory feels permanent. Five or ten years later, however, restaurants evolve faster than any paper diary. A kitchen you visited in 2016 may gain a Green Star in 2021, shift from three stars to two, or climb onto The World’s 50 Best list years after you left the table. Consumer review apps capture the meal you ate on a Tuesday evening, yet almost none of them preserve how a restaurant’s standing across global guides shifted across decades.
+
+Over twelve years of documenting meals—13,718 check-ins and 7,803 dining experiences spanning 127 countries and 368 cities—I found myself facing a strange paradox. As a software architect, I spent my weekdays modeling distributed systems and mobile data pipelines. On weekends and flights across six continents, I sat in Kyoto kaiseki counters, Parisian dining rooms, Beijing courtyard houses, and Bangkok tasting kitchens. Yet my own culinary archive lived scattered across Chinese platform notes, flight itineraries, and aging spreadsheets.
+
+That tension led me to build ÉTOILE, an open-source bilingual culinary almanac that reconciles personal dining records against historical editions of the Michelin Guide, The World’s and Asia’s 50 Best, La Liste, and Australia’s Good Food Guide Chef Hats. The result is an auditable ledger of 492 guide-matched establishments across 47 cities, including 384 Michelin-starred restaurants representing 579 cumulative peak stars (57 three-star, 81 two-star, and 246 one-star venues), 17 Michelin Green Stars, 61 World’s/Asia’s 50 Best honorees, and 13 Chef Hat restaurants.
+
+Building a personal gastronomy index like a software engineer changes what you notice at the table. First, geography reveals unexpected symmetries. Greater China leads my personal tally with 354 stars across 265 venues—anchored by Hong Kong (109 stars across 84 venues), Shanghai (85 stars across 76 venues), Beijing (57 stars), and Macau (37 stars)—yet Paris delivers the highest concentration of three-star history in the smallest footprint, with 67 stars across just 31 restaurants including 17 three-star icons such as Arpège, Epicure, Le Cinq, Pierre Gagnaire, and Guy Savoy. Tokyo follows closely with 59 stars across 31 venues, spanning classics like Sukiyabashi Jiro Honten and NARISAWA.
+
+Second, tracking longitudinal ratings teaches humility. Many of the most memorable meals occur not at the moment of peak hype, but years before a dining room wins global acclaim—or years after, when a kitchen settles into quiet mastery. By preserving the full year-by-year matrix for every establishment, ÉTOILE treats dining not as trophy hunting, but as longitudinal cultural fieldwork. Food criticism often prizes immediacy; open-source archival journalism offers something equally rare: a verifiable map of how global gastronomy actually felt, plate by plate, across twelve years on the road.
+
+---
+
+## 《移动开发架构设计实战》勘误征集
+
+- URL: https://blog.imuxuan.com/archives/116
+- 发布日期: 2019-08-29 | 更新日期: 2019-12-13
+
+点击购买
+
+对于本书出现的错误内容，感谢各位老师的细心观察与指导，勘误如下：
+
+本书源码下载地址为 AppArchitecture
+本书第10页，第11页的图1.14和图1.15在下印时出现错误，重复印刷为了图1.14，更正如下：
+
+---
+
+## 每天三分钟了解Kotlin的秘密：1.基础入门
+
+- URL: https://blog.imuxuan.com/archives/95
+- 发布日期: 2018-11-27 | 更新日期: 2018-11-27
+
+什么要学习Kotlin
+
+首先，看这篇文章前，应该先明确一个问题：我们为什么要学习Kotlin？
+
+如下图所示：
+
+而Kotlin是一门非常优秀的语言，兼容了N多种语言的优点，学习Kotlin有助于提升我们多层编程开发的认识。
+
+从一个类开始
+
+感谢开源项目https://github.com/githubwing/GankClient-Kotlin
+
+以及https://github.com/huanglizhuo/kotlin-in-chinese的Kotlin翻译
+
+我们从GankClient的某个类开始学习Kotlin
+
+这是Kotlin的一个样例类(终于不用再像java一样写多余的分号了)：
+
+package com.wingsofts.gankclient.mvp.model
+
+import com.wingsofts.gankclient.api.GankApi
+import com.wingsofts.gankclient.bean.FuckGoods
+import com.wingsofts.gankclient.bean.JsonResult
+import com.wingsofts.gankclient.mvp.contract.RandomContract
+import rx.Observable
+import javax.inject.Inject
+
+class RandomModel
+@Inject constructor(private val api: GankApi) : RandomContract.Model {
+
+    override fun getRandom(type: String): Observable<JsonResult<List<FuckGoods>>> {
+        return api.getRandom(type)
+    }
+
+    var counter = 0
+        set(value) {
+            if (value >= 0)
+                field = value
+        }
+
+    fun max(a: Int, b: Int) = if (a > b) a else b
+}
+
+导包
+
+与Java一样，Kotlin也含有默认导入的特性。Kotlin的每个文件都默认导入了如下常用包，
+
+  -- kotlin.*
+  
+  -- kotlin.annotation.*
+  
+  -- kotlin.collections.*
+  
+  -- kotlin.comparisons.* (since 1.1)
+  
+  -- kotlin.io.*
+  
+  -- kotlin.ranges.*
+  
+  -- kotlin.sequences.*
+  
+  -- kotlin.text.*
+
+而Kotlin的导包方式和Java也类似，但有一点，Kotlin不支持静态导入。
+
+Kotlin为什么不支持静态导入？
+
+因为静态导入会增加代码的阅读成本。
+
+函数声明
+
+fun
+
+Kotlin 中用关键字 fun 声明函数。
+
+    override fun getRandom(type: String): Observable<JsonResult<List<FuckGoods>>> {
+        return api.getRandom(type)
+    }
+
+Kotlin为什么使用fun来声明函数？为什么不是function?或者def?
+
+JetBrains团队说：
+
+  We use “fun” because we like it - and yes, we do know what the word means in English.
+
+我们使用“fun”因为我们喜欢它，而且我们知道这个词在英语中是啥意思！
+
+“fun”在英语中是什么意思？
+
+来自谷歌翻译的 fun 的翻译：动词 开玩笑，名词 玩笑。
+
+参数
+
+参数声明
+
+Kotlin的参数使用Pascal符号定义，参数之间和java类似通过“ , ”分隔，参数需要指明类型。
+
+    fun test(count: Int, test2: Int) {
+    }
+
+为什么Kotlin像Pascal一样，参数声明类型要在参数名后面？count: Int
+
+Rob Pike曾解释过这个问题：因为这样更加清晰易懂，当然，我觉得这样存在很大的争议，不过也和工程师自身的习惯有关系。
+
+默认参数
+
+Kotlin参数可以设置默认值，当需要忽略该参数的时候可以使用参数的默认值。Like this: off: Int = 0
+
+    fun read(b: Array<Byte>, off: Int = 0, len: Int = b.size ) {
+    ...
+    }
+
+Kotlin参数为什么支持默认值？
+
+你听说过重载爆炸吗？🌰
+
+空返回值
+
+在Java中返回空关键字为void，在Kotlin中的空返回值为Unit，并且可以省略.Unit和void不同，Unit是个真实的类并且是个单例。
+
+// 不省略
+fun printHello(name: String?): Unit {
+    ...
+}
+// 省略
+fun printHello(name: String?) {
+    ...
+}
+
+为什么使用Unit？
+
+  “Unit” just stands for “something that has only one value”, it’s a traditional name, comes from functional languages. I agree that this name is not very intuitive, but we failed to invent a better name.
+
+“Unit”代表“只有一个值”，它是一个来自函数式语言的传统的名称。我同意这个名字不是很直观，但我们没有想到一个更好的名字。
+
+局部变量
+
+Kotlin局部变量分为val和var
+
+var 关键字声明可变属性，和Java变量声明类似；
+
+val 关键字声明只读属性，和Java中final变量类似，在初始化时需要赋值，以后不能改变。更多的应该使用val关键字。
+
+    val a: Int = 1
+    var x = 5
+
+为什么使用val关键字？
+
+val具有Immutable或readonly的特性，一旦创建，不可改变。没有竞争条件，没有并发问题，无需去同步，保证了线程安全，不需要担心空安全问题。
+
+为什么是val和var？
+
+因为val是value的缩写，而var是variable。
+
+  Using vals in your code makes you think about alternative, immutable, functional code. […] Removing vars leads to refactoring. The refactoring leads to new coding patterns. New coding patterns leads to a shift in your approach to programming. This shift in approach leads to transformative code that has fewer defects and is easier to maintain.
+  
+  — Beginning Scala, David Pollack
+
+---
+
+## 一行代码实现Android应用内悬浮窗，无需一切权限，适配所有ROM和厂商
+
+- URL: https://blog.imuxuan.com/archives/92
+- 发布日期: 2018-11-27 | 更新日期: 2018-11-27
+
+悬浮窗实现传统方案
+
+对于传统悬浮窗和一些古老的“黑科技”悬浮窗的实现，想必已经有很多成熟的案例了，实现策略基本为以下两种：
+
+TYPE_SYSTEM_ALERT类型
+
+mWindowManager = (WindowManager)context.getSystemService(Context.WINDOW_SERVICE);
+WindowManager.LayoutParams layoutParams = new WindowManager.LayoutParams()
+layoutParams.type = WindowManager.LayoutParams.TYPE_SYSTEM_ALERT;
+
+​        需要权限：
+
+<uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" ></uses>
+
+TYPE_TOAST / TYPE_PHONE 类型
+
+​        7.1.1以下不需要权限声明，在魅族、华为、小米等机型上默认隐藏，需要引导用户打开悬浮窗。
+
+传统方案的问题
+
+第一种方案因为存在各种限制，不能被众多开发采纳，故而比较流行的悬浮窗实现方式是第二种。
+
+但是，我们有自己的原则：
+
+不能接受7.1.1以上机型，使用第二种方式实现悬浮窗仍需要用户主动授予权限的操作？
+不能接受在魅族、华为、小米等机型上默认隐藏，需要引导用户打开悬浮窗，就像这样
+
+[站外图片上传中...(image-18b632-1541251502358)]
+
+功能
+
+应用内显示，无需申请任何权限
+应用内显示，所有机型都可以默认显示悬浮窗，无需引导用户做更多设置
+支持拖拽
+超出屏幕限制移动
+可自动吸附到屏幕边缘
+
+使用规则
+
+在基类Activity（注意必须是基类Activity）中的onStart和onStop添加如下代码
+
+   @Override
+   protected void onStart() {
+       super.onStart();
+       FloatingViewManager.getInstance().attach(this);
+   }
+
+   @Override
+   protected void onStop() {
+       super.onStop();
+       FloatingViewManager.getInstance().detach(this);
+   }
+
+展示悬浮窗
+
+   FloatingViewManager.getInstance().add(getApplicationContext());
+
+销毁悬浮窗
+
+   FloatingViewManager.getInstance().remove();
+
+附上Github链接：
+https://github.com/leotyndale/EnFloatingView
+
+效果图
+
+---
+
+## Java静态方法的链式调用和封装
+
+- URL: https://blog.imuxuan.com/archives/89
+- 发布日期: 2018-11-27 | 更新日期: 2018-11-27
+
+链式调用
+
+首先需要提一下最近几年在开发界大的链式调用，链式调用非常利于编写，更利于阅读，那么，什么是链式调用呢，为了扫盲，举个例子。
+
+示例代码如下，如果我们想创建一个Dialog，不依赖链式调用的话，将会产生如下代码：
+
+    NRStandardDialog.Builder nrStandardDialogBuilder = NRDialog.standard();
+
+    nrStandardDialogBuilder.setTitle("Test");
+    nrStandardDialogBuilder.setMessage("Test");
+    nrStandardDialogBuilder.setNegativeTitle("Test");
+    nrStandardDialogBuilder.setPositiveTitle("Test");
+    nrStandardDialogBuilder.setNeutralTitle("Test");
+
+    nrStandardDialogBuilder.show(this);
+
+上述代码共计372个字符，当然，通过依赖强大的IDEA，我们站在巨人的肩膀上操作，通过智能提示和自动补全，极大降低了开发成本。
+
+那么，现在来估算一下操作成本，通过FreeKey记录键盘输入，我们的操作路径大概是
+
+“NRdia .sta ; nr .set "Test; nr .setM "Test; nr .setnet ""Test; nr .setPo ""Test; nr .setneu "Test; nr .sh thi ;”
+
+共计需要输入126个字符，What？这样看好像其实也没有比全部输入少很多。
+
+那么，我们将这个Dialog改为链式调用模式创建，会产生如下代码。
+
+    NRDialog.standard()
+            .setTitle("Test")
+            .setMessage("Test")
+            .setNegativeTitle("Test")
+            .setPositiveTitle("Test")
+            .setNeutralTitle("Test")
+            .show(this);
+
+上述代码共计223个字符，减少了149个字符。怎么样，代码数量是不是一下子掉下来了很多。
+
+那么，我们来统计一下链式调用的操作路径成本，再次通过FreeKey记录键盘输入，我们的操作路径大概是：
+
+NRD .st .sett "Test.setme "Test.setneg "Test.setpo "Test.setNe "Test.sho thi ;
+
+共计需要输入94个字符，通过链式调用，我们节省了1.5倍的开发时间成本，并且隐形的节省了代码的阅读成本。
+
+方法链的优秀案例
+
+一些流行的开源库的方法链优秀使用案例如下：
+
+RxJava
+
+    Flowable.range(1, 10)
+      .observeOn(Schedulers.computation())
+      .map(v -> v * v)
+      .blockingSubscribe(System.out::println);
+
+EventBus
+
+    EventBus.builder()
+            .eventInheritance(false)
+            .logSubscriberExceptions(false)
+            .build()
+            .register(this);
+
+静态方法的链式调用
+
+有些时候，我们会遇到一些需求，考虑想把静态方法进行封装一下，来实现优美的链式调用，Like this；
+
+public class Test {
+
+    public static Test doSth(){
+        // dosth.
+        return this;
+    }
+}
+
+如果是非静态方法的话，我们可以从容的返回this，如果是静态方法，这么操作，真的就是想太多。
+
+或者我们这么操作？
+
+这么操作？
+
+R U OK?
+
+一顿操作后，我们还是没法实现静态方法的链式调用，因为他必须返回一个自身的实例。
+
+好吧，最终屈服于IDEA，你反悔了这个静态方法的实例。
+
+创建了一个Test类的实例，然后愉快地实现了链式调用
+
+public class MainTest {
+
+    public void test(){
+        Test.doSth().doSth2();
+    }
+}
+
+可是问题来了，为了实现链式调用，我们必须为每个对象开辟内存空间吗？
+
+当然不！
+
+姿势来了，其实我们可以这样处理：
+
+public class Test {
+
+    public static Test doSth(){
+        return null;
+    }
+
+    public static Test doSth2(){
+        return null;
+    }
+}
+
+定义两个静态方法，返回为空
+
+public class MainTest {
+
+    public void test(){
+        Test.doSth().doSth2();
+    }
+
+}
+
+完美实现链式调用，而且不会报空指针，这是为什么？
+
+原理分析
+
+我们对上述调用代码的示例进行编译与反编译：
+
+    public void test(){
+        Test.doSth().doSth2();
+    }
+
+对应的反编译后的字节码如下：
+
+  public void test();
+    descriptor: ()V
+    flags: ACC_PUBLIC
+    Code:
+      stack=1, locals=1, args_size=1
+         0: invokestatic  #2                  // Method com/Test.doSth:()Lcom/Test;
+         3: pop
+         4: invokestatic  #3                  // Method com//Test.doSth2:()Lcom/Test;
+         7: pop
+         8: return
+      LineNumberTable:
+        line 9: 0
+        line 10: 8
+
+invokestatic调用静态方法doSth和doSth2，可以直接找到索引2和索引4的方法，所以并没有依赖Test实例。
+
+而对于正常的对象调用，如果使用Null调用为什么会报空指针呢？我们再来看一段示例代码和其反编译的字节码。
+
+声明mainTest为空并调用其test方法。
+
+public void test2(){
+    MainTest mainTest = null;
+    mainTest.test();
+}
+
+反编译后的字节码如下，invokevirtual为调用实例方法，动态绑定，invokevirtual #4代表会调用索引4的方法，即test()。
+
+  public void test2();
+    descriptor: ()V
+    flags: ACC_PUBLIC
+    Code:
+      stack=1, locals=2, args_size=1
+         0: aconst_null  // 将null入栈
+         1: astore_1     // 将引用存入局部变量表1中
+         2: aload_1      // 将局部变量表1的对象引用压入栈顶
+         3: invokevirtual #4     // Method com/MainTest.test:()V
+         6: return
+      LineNumberTable:
+        line 25: 0
+        line 26: 2
+        line 27: 6
+
+而invokevirtual则负责找到操作栈栈顶元素所指向的对象并查找和调用其相关方法，但此时栈顶为空，自然就无法找到相关方法，抛出空指针。
+
+而这里就涉及到了静态绑定和动态绑定。绑定过程，即指方法的调用与其类的关联过程。
+
+其中的静态绑定，是在方法执行前，已经被关联，而动态绑定则是在运行时绑定。
+
+最后
+
+最后，在项目代码中还是并不推荐这种方式，团队开发，难免会有小伙伴们产生误解，会认为该对象已经生成了实例了，而创建非静态方法调用导致空指针。
+
+---
+
+## 在Java中如何优雅地判空
+
+- URL: https://blog.imuxuan.com/archives/86
+- 发布日期: 2018-11-22 | 更新日期: 2018-11-24
+
+判空灾难
+
+　　作为搬砖党的一族们，我们对判空一定再熟悉不过了，不要跟我说你很少进行判空，除非你喜欢NullPointerException。
+
+　　不过NullPointerException对于很多猿们来说，也是Exception家族中最亲近的一员了。
+
+　　为了避免NullPointerException来找我们，我们经常会进行如下操作。
+
+if (data != null) {
+    do sth.
+}
+
+　　如果一个类中多次使用某个对象，那你可能要一顿操作，so:
+
+　　“世界第九大奇迹”就这样诞生了。Maybe你会想，项目中肯定不止你一个人会这样一顿操作，然后按下Command+Shift+F，真相就在眼前：
+
+　　What，我们有接近一万行的代码都是在判空？
+
+　　好了，接下来，要进入正题了。
+
+NullObject模式
+
+　　对于项目中无数次的判空，对代码质量整洁度产生了十分之恶劣的影响，对于这种现象，我们称之为“判空灾难”。
+
+　　那么，这种现象如何治理呢，你可能听说过NullObject模式，不过这不是我们今天的武器，但是还是需要介绍一下NullObject模式。
+
+　　什么是NullObject模式呢？
+
+  In object-oriented computer programming, a null object is an object with no referenced value or with defined neutral ("null") behavior. The null object design pattern describes the uses of such objects and their behavior (or lack thereof).
+
+　　以上解析来自Wikipedia。
+
+　　NullObject模式首次发表在“ 程序设计模式语言 ”系列丛书中。一般的，在面向对象语言中，对对象的调用前需要使用判空检查，来判断这些对象是否为空，因为在空引用上无法调用所需方法。
+
+　　空对象模式的一种典型实现方式如下图所示(图片来自网络)：
+
+　　示例代码如下（命名来自网络，哈哈到底是有多懒）：
+
+　　Nullable是空对象的相关操作接口，用于确定对象是否为空，因为在空对象模式中，对象为空会被包装成一个Object，成为Null Object，该对象会对原有对象的所有方法进行空实现。。
+
+public interface Nullable {
+
+    boolean isNull();
+
+}
+
+　　这个接口定义了业务对象的行为。
+
+public interface DependencyBase extends Nullable {
+
+    void Operation();
+
+}
+
+　　这是该对象的真实类，实现了业务行为接口DependencyBase与空对象操作接口Nullable。
+
+public class Dependency implements DependencyBase, Nullable {
+
+    @Override
+    public void Operation() {
+        System.out.print("Test!");
+    }
+
+    @Override
+    public boolean isNull() {
+        return false;
+    }
+
+}
+
+　　这是空对象，对原有对象的行为进行了空实现。
+
+public class NullObject implements DependencyBase{
+
+    @Override
+    public void Operation() {
+        // do nothing
+    }
+
+    @Override
+    public boolean isNull() {
+        return true;
+    }
+
+}
+
+　　在使用时，可以通过工厂调用方式来进行空对象的调用，也可以通过其他如反射的方式对对象进行调用（一般多耗时几毫秒）在此不进行详细叙述。
+
+public class Factory {
+
+    public static DependencyBase get(Nullable dependencyBase){
+        if (dependencyBase == null){
+            return new NullObject();
+        }
+        return new Dependency();
+    }
+
+}
+
+　　这是一个使用范例，通过这种模式，我们不再需要进行对象的判空操作，而是可以直接使用对象，也不必担心NPE（NullPointerException）的问题。
+
+public class Client {
+
+    public void test(DependencyBase dependencyBase){
+        Factory.get(dependencyBase).Operation();
+    }
+
+}
+
+　　关于空对象模式，更具体的内容大家也可以多找一找资料，上述只是对NullObject的简单介绍，但是，今天我要推荐的是一款协助判空的插件NR Null Object，让我们来优雅地进行判空，不再进行一顿操作来定义繁琐的空对象接口与空独享实现类。
+
+.NR Null Object
+
+　　NR Null Object是一款适用于Android Studio、IntelliJ IDEA、PhpStorm、WebStorm、PyCharm、RubyMine、AppCode、CLion、GoLand、DataGrip等IDEA的Intellij插件。其可以根据现有对象，便捷快速生成其空对象模式需要的组成成分，其包含功能如下：
+
+分析所选类可声明为接口的方法；
+抽象出公有接口；
+创建空对象，自动实现公有接口；
+对部分函数进行可为空声明；
+可追加函数进行再次生成；
+自动的函数命名规范
+
+　　让我们来看一个使用范例：
+
+　　怎么样，看起来是不是非常快速便捷，只需要在原有需要进行多次判空的对象中，邮件弹出菜单，选择Generate，并选择NR Null Object即可自动生成相应的空对象组件。
+
+　　那么如何来获得这款插件呢？
+
+安装方式
+
+　　可以直接通过IDEA的Preferences中的Plugins仓库进行安装。
+
+　　选择 Preferences → Plugins → Browse repositories
+
+　　搜索“NR Null Oject”或者“Null Oject”进行模糊查询，点击右侧的Install，restart IDEA即可。
+
+Optional
+
+　　还有一种方式是使用Java8特性中的Optional来进行优雅地判空，Optional来自官方的介绍如下：
+
+  A container object which may or may not contain a non-null value. If a value is present, isPresent() will return true and get() will return the value.
+
+　　一个可能包含也可能不包含非null值的容器对象。 如果存在值，isPresent（）将返回true，get（）将返回该值。
+
+　　话不多说，举个例子。
+
+　　有如下代码，需要获得Test2中的Info信息，但是参数为Test4，我们要一层层的申请，每一层都获得的对象都可能是空，最后的代码看起来就像这样。
+
+    public String testSimple(Test4 test) {
+        if (test == null) {
+            return "";
+        }
+        if (test.getTest3() == null) {
+            return "";
+        }
+        if (test.getTest3().getTest2() == null) {
+            return "";
+        }
+        if (test.getTest3().getTest2().getInfo() == null) {
+            return "";
+        }
+        return test.getTest3().getTest2().getInfo();
+    }
+
+　　但是使用Optional后，整个就都不一样了。
+
+    public String testOptional(Test test) {
+        return Optional.ofNullable(test).flatMap(Test::getTest3)
+                .flatMap(Test3::getTest2)
+                .map(Test2::getInfo)
+                .orElse("");
+    }
+
+　　1.Optional.ofNullable(test)，如果test为空，则返回一个单例空Optional对象，如果非空则返回一个Optional包装对象，Optional将test包装；
+
+    public static <T> Optional<T> ofNullable(T value) {
+        return value == null ? empty() : of(value);
+    }
+
+　　2.flatMap(Test::getTest3)判断test是否为空，如果为空，继续返回第一步中的单例Optional对象，否则调用Test的getTest3方法；
+
+    public<U> Optional<U> flatMap(Function<? super T, Optional<U>> mapper) {
+        Objects.requireNonNull(mapper);
+        if (!isPresent())
+            return empty();
+        else {
+            return Objects.requireNonNull(mapper.apply(value));
+        }
+    }
+
+　　3.flatMap(Test3::getTest2)同上调用Test3的getTest2方法；
+
+　　4.map(Test2::getInfo)同flatMap类似，但是flatMap要求Test3::getTest2返回值为Optional类型，而map不需要，flatMap不会多层包装，map返回会再次包装Optional；
+
+    public<U> Optional<U> map(Function<? super T, ? extends U> mapper) {
+        Objects.requireNonNull(mapper);
+        if (!isPresent())
+            return empty();
+        else {
+            return Optional.ofNullable(mapper.apply(value));
+        }
+    }
+
+　　5.orElse("");获得map中的value，不为空则直接返回value，为空则返回传入的参数作为默认值。
+
+public T orElse(T other) {
+    return value != null ? value : other;
+}
+
+　　怎么样，使用Optional后我们的代码是不是瞬间变得非常整洁，或许看到这段代码你会有很多疑问，针对复杂的一长串判空，Optional有它的优势，但是对于简单的判空使用Optional也会增加代码的阅读成本、编码量以及团队新成员的学习成本。毕竟Optional在现在还并没有像RxJava那样流行，它还拥有一定的局限性。
+
+　　如果直接使用Java8中的Optional，需要保证安卓API级别在24及以上。
+
+　　你也可以直接引入Google的Guava。（啥是Guava？来自官方的提示）
+
+  Guava is a set of core libraries that includes new collection types (such as multimap and multiset), immutable collections, a graph library, functional types, an in-memory cache, and APIs/utilities for concurrency, I/O, hashing, primitives, reflection, string processing, and much more!
+
+　　引用方式，就像这样：
+
+    dependencies {
+      compile 'com.google.guava:guava:27.0-jre'
+      // or, for Android:
+      api 'com.google.guava:guava:27.0-android'
+    }
+
+　　不过IDEA默认会显示黄色，提示让你将Guava表达式迁移到Java Api上。
+
+　　当然，你也可以通过在Preferences搜索"Guava"来Kill掉这个Yellow的提示。
+
+关于Optional使用还有很多技巧，感兴趣可以查阅Guava和Java8相关书籍和文档。
+
+使用Optional具有如下优点：
+
+将防御式编程代码完美包装
+链式调用
+有效避免程序代码中的空指针
+
+但是也同样具有一些缺点：
+
+流行性不是非常理想，团队新成员需要学习成本
+安卓中需要引入Guava，需要团队每个人处理IDEA默认提示，或者忍受黄色提示
+有时候代码阅读看起来可能会如下图所示：
+
+Kotlin
+
+　　当然，Kotlin以具有优秀的空安全性为一大特色，并可以与Java很好的混合使用，like this:
+
+    test1?.test2?.test3?.test4
+
+　　如果你已经开始使用了Kotlin，可以不用再写缭乱的防御判空语句。如果你还没有使用Kotlin，并不推荐为了判空优雅而直接转向Kotlin。
+
+---
+
+## getArguments的ClassCastException，魅族Flyme的负优化
+
+- URL: https://blog.imuxuan.com/archives/75
+- 发布日期: 2018-07-05 | 更新日期: 2018-11-19
+
+背景
+前段时间在进行视频相关业务重构后，上线发现移除比较大量的崩溃，主要集中在魅族用户，安卓6.0以上系统中，崩溃信息如下：
+Fatal Exception: java.lang.ClassCastException
+java.lang.String cannot be cast to com.netease.nr.biz.video.bean.BaseVideoBean
+com.netease.newsreader.newarch.video.detail.main.router.VideoDetailBundleBuilder.parse_aroundBody0 (VideoDetailBundleBuilder.java:39)
+com.netease.newsreader.newarch.video.detail.main.router.VideoDetailBundleBuilder$AjcClosure1.run (VideoDetailBundleBuilder.java:1)
+org.aspectj.runtime.reflect.JoinPointImpl.proceed (JoinPointImpl.java:149)
+com.netease.patch.PatchWeaveUtils.weaveJoinPoint (PatchWeaveUtils.java:66)
+com.netease.patch.AspectSpecControler.weavePatchLogic (AspectSpecControler.java:211)
+com.netease.patch.AspectSpecControler.weaveAppNewsreader (AspectSpecControler.java:67)
+com.netease.newsreader.newarch.video.detail.main.router.VideoDetailBundleBuilder.parse (VideoDetailBundleBuilder.java:36)
+com.netease.newsreader.newarch.video.detail.main.view.ViperVideoDetailFragment.initContentFragment_aroundBody66 (ViperVideoDetailFragment.java:386)
+com.netease.newsreader.newarch.video.detail.main.view.ViperVideoDetailFragment$AjcClosure67.run (ViperVideoDetailFragment.java:1)
+
+在Fragment一处获取Bundle的地方，Bundle取存入的一个Serializable对象，取出来发现是String，强转成特殊类型BaseVideoBean后崩溃，确认逻辑没有问题后，在Flyme社区咨询无果。
+负优化的坑
+后来持续调研分析，发现在ViperVideoDetailFragment的onCreate时，获取的Bundle取出Serializable确实为BaseVideoBean类型
+
+但是在网络数据回来以后，再去通过getArguments()读取BaseVideoBean类型，就被莫名其妙的负优化成了String类型，打断点准确分析，发现在开启一次子线程操作后（处理本地数据）回到UI线程，该对象就变成了String类型。
+
+解决方案
+因为魅族存在类似问题，所以getArguments()最好在OnCreate等初始化生命周期统一读取保存为成员变量，便于后续使用，避免类似兼容性问题。
+
+---
+
+## 寡文流 · 陌筱洛
+
+- URL: https://blog.imuxuan.com/archives/69
+- 发布日期: 2018-06-28 | 更新日期: 2018-06-29
+
+　　她说她叫陌筱洛，陌筱洛的陌，陌筱洛的筱，陌筱洛的洛。
+
+　　她说她是个身上散发出一种青春色，一种朝阳的颜色，一种能让人神往的颜色，一种可以让万物心动的颜色的好人。我不知道什么是青春色，值得庆幸的是，我还比较了解这位散发着古铜色的大婶。
+
+　　大婶还处在青春花季的年龄，就像他所谓的青春色一样，像她从身上散发出来的那种“诱人”的芬芳一般。恰巧他今年25，正是许多女士准备结婚的年龄。陌筱洛说他不喜欢让男性拥有，只喜欢让男性迷恋她令人陶醉的外表。
+
+　　所以，陌筱洛的脸不得不被他所谓的原则所约束。
+
+　　当晨曦破壳而出的那一刻，某小街的邻居就会看到一张本不该看到的大花脸，陌筱洛把脸上涂了一层又一层“死皮”，当然，他的所作所为只是为了证明他是个十足的唱戏元老级大娘。
+
+　　陌筱洛的每一天都沉醉在这样的自我欣赏中，在他的青春中大笔泼墨青春色，将他的生命片段尽染青春色，陌筱洛说她的青春还只是个起点。
+
+　　直到今年天空中布满繁星的夏天。
+
+　　这是一个和谐宁静的夏天，在江南的空气中弥漫着清新的让人吮吸不够的空气，在江南的草丛中布满了密密麻麻的虫鸣，在江南的柳树下感觉不到一点儿夏天的燥热。陌筱洛就是在这么令人神往的江南夏天诞生。
+
+　　陌筱洛在这个夏天始终目视着院子前的一片湖，湖里的水映出她洗的洁白的脸。她今年总是很多愁善感的说，再也没有什么东西会比这湖水清澈，因为这湖水曾经埋下了青春的痕迹，曾经埋下了一位善良的人，大概那是十年前的事儿，十年前，每个人都还能够清晰的记得陌筱洛哭泣的声音，足以让整湖水干涸。
+
+　　在十年后的这天，她静静地走入了湖中，青春色覆满了她的裤脚。
+
+　　她的脸上抹满了泪痕，显得不太干净，她的唇角勾出一丝清笑。
+
+　　她说：“我遵守了十年前对你的诺言。”
+
+　　然后，陌筱洛慢慢朝一片青春色的水俯下。
+
+　　青春色，渲染了青春。
+
+　　青春色，让青春发育更快。
+
+　　青春色，原来还可以让陌筱洛能快乐的生活十年。
+
+---
+
+## 寡文流 · 镜梦
+
+- URL: https://blog.imuxuan.com/archives/57
+- 发布日期: 2018-06-28 | 更新日期: 2018-06-28
+
+　
+　
+　
+　　子夜，风清吸如新笋息。
+
+　　谐风，草额摇露，韶华年岁溢露草丛凝泪处。
+
+　　紫衣，长筒裤，编织的一条镶金绣，帕聆微香。石冢，阴——挽嚎耸人悄然逼近夏韵。
+
+　　梦。
+
+　　仲夏夜。
+
+　　饮歌吟风始。
+
+　　……
+
+　　幻化了……
+
+　　夜空的繁星领着神秘，渐渐放大为星形洞，洞孔逐渐显现出一双腿，然后，一个人头，最后，一条麻绳，挽着少女内白的鲜肉。间歇后，则是栖灵去的壳。
+
+　　又阴了，泛起了雨的兆头。
+
+　　接着，炸雷一喝，乌云将少女的尸体掩埋在了一望无际的夜空中，空气里弥漫着清新的泥土气息，混着一股呛味，揉成一野令人茫然的琴弦音。
+
+　　淅淅沥沥的雨，舔舐着空气中的泥土气息，凝合着人的茫然。织成了一律曲符，在人的心头荡漾。且吸走了夏日的燥热。
+
+　　静了，有雨声。
+
+　　然，天上的星形洞裸出一条掩在氧中的接地绳，六岁左右的孩子，一个渐渐在乌云的掩盖下浮出来，我在地面上凝望，凝望着诧异的缓落，直到诧异在地面上停歇的一瞬间。
+
+　　然后，小孩顺着条儿道向我跑来。
+
+　　隐约的可以看见他那双小眼睛，犀利的眼神似乎可以抹杀这梦中一切来物。
+
+　　尽管我知道这是个梦，但是我依旧当做现实对待虚无。
+
+　　然后，小男孩用他犀利的眼神将我篆刻得残了，不知所措。或许，我还在等待一些不可预见但可以想象的事情发生。
+
+　　直到小男孩离我有两米远才停下了他的脚步，犀利的眼神依旧在抹杀一切。
+
+　　孩子的身体很好，没有一丝喘息。
+
+　　然后，我没搭话，只是淡淡地任由他犀利的眸子刺痛我潜在的灵魂深处那颗感性的心。
+　　男孩突然幻化成一把尖刀，尖儿冲着我的心脏。
+
+　　我没有跑，因为迷雾尚未散尽，我只能漠视这一切。
+
+　　然后，尖刀向我直截刺了过来。
+
+　　一刻，我成了没有思想的非人类。
+
+　　然后，明晰了。
+
+　　眼前，
+
+　　……
+
+　　依旧荡漾着少女的哭泣，是在空气中。
+
+　　对于那个梦，我还未弄清为何自己会被刺死却就醒了。
+
+　　想必是刚刚在夜中凄凉的草坪上睡了过去，然后，梦境中却没有少女的哭叫。
+
+　　仅仅梦醒时，哭号声才再次回到了耳畔。
+
+　　我沿着哭号声传来的方向，一步一步挪去，便是要探个究竟。
+
+　　拨开芦苇，眼前的女子坐在地上。
+
+　　紫衣，长筒裤，编织的一条镶金绣。
+
+　　而，似曾在梦中睹过。
+
+　　我又走近了一步，哭声愈剧烈。
+
+　　女孩抱着一个六岁的孩子，这孩子，似曾在梦中睹过。他曾幻化做尖刀将我刺醒。
+
+　　女孩注意到了我，然后站了起来。
+
+　　“不好意思，吵到您了。”
+
+　　“他是怎么死的？”
+
+　　女孩笑了，停止了哭泣。
+
+　　“这是我儿子，被他爸爸抛弃了，在找我的时候溺水了。”
+
+　　我以同情的目光看着这位似乎刚满十九的孩子。
+
+　　“我被他父亲……我不是心甘情愿的”，女孩摇了摇头。
+
+　　我皱了下眉头，“我是捕头，或许我可以帮你找他爸爸商议。”
+
+　　少女笑了。
+
+　　“您能有这句话，我就满足了，作为一个低贱的人，我没有多求，谢谢您。”
+
+　　然后，少女留下了一句话，随即便携子一同跳入了江中。
+
+　　当然，我也跟着跳了下去，因为我要在这大海中给自己好好洗个澡。
+
+　　在海中，我的耳畔一直回荡着她的那句话，
+
+　　“谢谢你，我亲爱的公公。”
+
+---
+
+## VIPER: 更清晰的结构，解决复用和测试问题的利器架构系列：VIPER架构演进史
+
+- URL: https://blog.imuxuan.com/archives/23
+- 发布日期: 2018-06-25 | 更新日期: 2018-06-27
+
+洋葱模型
+
+　　洋葱模型，是从冰山模型上演变而来的，用来进行层次分析的模型，这是Redux的洋葱模型。
+
+　　action从最外层传入，层层传递直至核心后，经过逐层事件触发，再次被分发出来，执行后续操作。
+
+　　洋葱模型如今已经广泛应用于各个领域，进行更直观清晰的分层剖析。
+
+The Clean Architecture
+
+　　Robert C·Martin是《Clean Code》的作者，我们习惯称他为Uncle Bob。2012年8月13日，他在他的个人Blog上，提出了著名的The Clean Architecture。
+
+　　Uncle Bob利用洋葱模型，设计出了The Clean Architecture。
+
+　　这种架构的核心在于依赖的规则：源码依赖只能指向内部，内圈的部分，并不知道关于外圈的任何事情，即内部不依赖外部，外部依赖于内部。一般来说，越深入则代表软件级别越高，外部是机制，而内部是策略。
+
+　　The Clean Architecture可以给软件带来如下优点：
+
+独立的框架：框架可作为工具，不与系统混在一起；
+可测试：没有UI、数据库和Web服务器，数据也可以测试；
+UI独立：UI改变更容易，而不会影响业务规则；
+数据库独立：业务规则不会和数据库绑定，可以任意切换数据库；
+外部代理独立：业务规则可以对外部世界无感知。
+
+　　The Clean Architecture也符合领域驱动设计DDD（Domain Driven Design）的思想，代码即方案。DDD是30年来业务软件开发实践经验的结晶。在传统编码模式中，如MVC架构，久而久之会演变为Massive View Controller，即重量级视图控制器，代码也将变为“面条代码”，而后面所有维护的人员，都将陷入耦合和臃肿的代码泥潭中，被代码所蛊惑，无法自拔，重心离要解决的问题越来越远，越走越偏，所以我们更需要使用模型来交流。
+
+　　DDD希望，即使不是开发人员，在参与开发的各方，也都能理解软件模型。
+
+　　在The Clean Architecture中，将软件分为四个层次，即Entities、Use Cases、Interface Adapters、Frameworks and Drivers。
+
+Entities：Enterprise Business Rules，业务实体；
+Use Cases：Application Business Rules，封装和实现业务功能，负责实体的数据处理转换，与数据库和UI无关；
+Interface Adapters：接口适配器层，如MVC中的Controllers，MVP中的Presenters；
+Frameworks and Drivers：由UI、数据库框架、Web框架等框架和工具构成。
+
+　　这种由外向内的结构在改进的MVP架构中，可以表现为View -> Presenter -> Interactor -> Entity，通过这些原则将系统进行分层，将会创建一个可测试的架构体系。
+
+　　现在，The Clean Architecture已经成为了开发界的Vans。
+
+　　这是2016年，在Android端实践过The Clean Architecture的开发者Dario Miličić的感受。
+
+  For me, this has been the best way to develop apps so far. Decoupled code makes it easy to focus your attention on specific issues without a lot of bloatware getting in the way. After all, I think this is a pretty SOLID approach but it does take some time getting used to.
+
+　　他说，”对于我来说，这是目前最好的App开发方式。解耦的代码使你更容易将注意力集中在具体问题上，而不是被臃肿的代码所妨碍。我认为这是一个相当可靠的方法，但它需要一段时间去适应。”
+
+MVP-Clean
+
+Android Architecture Blueprints
+
+　　The Clean Architecture也是MVP和MVVM都在追求的结构。
+
+　　Google官方发布了安卓架构蓝图Android Architecture Blueprints，其中包括MVP + Clean Architecture，在MVP-Clean中，其在传统的MVP上，基于The Clean Architecture，对MVP做了改进。
+
+　　MVP起源于20世纪90年代，最初用于C++底层编程，后来被迁移到Java中进而推广，旨在促进自动化单元测试。这是安卓架构蓝图的MVP模型，拥有基本的Model-View-Presenter结构。
+
+　　经过Clean改进的安卓架构蓝图MVP，其洋葱模型如下所示：
+
+　　它在UI层和存储层添加了Domain，将应用分为三层，如下图所示：
+
+　　Domain层负责提供业务逻辑，Domain层和Use Cases上很完美的解决了代码重复的问题，即相同的业务逻辑可以使用Use Case进行复用。
+
+　　Domain层的所有代码也可以进行单元测试，也可以扩展使用集成测试，覆盖了一些数据边界后，MVP-Clean架构可以很快地为App提供良好的自动化测试基础。
+
+　　通过Domain层的Use Cases，模块的职能一目了然，这是符合DDD的思想的，即使是其他非开发人员参与到项目中，通过Use Cases也能快速清晰地明白每个模块都负责什么样的业务，拥有什么样的功能。
+
+　　安卓架构蓝图中的Use Cases提供一个CallBack，包括数据处理成功和处理失败的回调，而Presenter负责根据回调后的结果，处理View的界面显示，Presenter控制器不再单一的控制View和Model，承担过重的业务逻辑，而相同的业务逻辑不能复用。MVP-Clean的Presenter因为有了Use Cases，使得自身更加干净，分离出来的业务逻辑和数据处理等由Use Cases承担，其他业务也能够良好复用。
+
+VIPER
+
+　　VIPER架构在2013年由Jeff Gilbert 和 Conrad Stoll 提出。其最初是为了解决测试编写的难题。因为MVC演变的Massive View Controller的结构，使得Controllers越来越大，而将业务逻辑纯粹转移到Presenter也使得Presenter担任同样过重的职责，业务逻辑也不能够很好的复用。VIPER是在一定程度上基于The Clean Architecture的思想后改进而来的方案。
+
+　　使用VIPER架构改进，具有以下优点：
+
+易于测试；
+代码结构更清晰，符合DDD；
+良好的分离关注点；
+责任被划分的很清晰：做什么和怎么做。
+
+　　VIPER中各个字母分别代表View、Interactor、Presenter、Entity和Router。
+
+　　VIPER符合单一职责原则，Interactor负责控制业务逻辑，Presenter负责控制Interactor和View的交互，View负责设计展示UI。Presenter定义行为，而Interactor定义业务逻辑，各个组件连接结构关系可以用如下图表示：
+
+　　这张图清晰表达了数据流和依赖流。View负责通知Presenter生命周期，Presenter向Interactor发送数据，请求数据处理，Interactor知道应该如何处理Entity，Presenter负责更新UI，而WireFrame负责跳转。
+
+Interactor
+
+　　Interactor层中主要包含各个业务中的Use Case，不包含任何UI相关的操作，这些Use Case通过Callback回调给Presenter状态，success或error，并传递响应的处理结果。
+
+　　因为Interactor更纯粹，只涉及数据操作，所以其对TDD（测试驱动开发）更加友好。
+
+Entity
+
+　　实体负责定义数据结构，这里的实体并不像其他经典著作中，需要定义更多的数据处理的行为，在VIPER中，数据处理更多是由Interactor来完成，而Entity更加纯粹。
+
+Presenter
+
+　　Presenter承担的是When to do的职责。知道什么时候通知Interactor处理数据，知道什么时候通知View更新UI显示，也知道什么时候应该进行跳转。
+
+Router
+
+　　Router负责链接各个模块，Presenter知道何时跳转却不知道如何跳转，Router则承担How to do的职责进行各个模块之间的交互转向。
+
+View
+
+　　View负责展示界面，但不知自己应该何时展示，Presenter控制View的展示时机，View只负责绘制自身的表现，而将接口暴露出来，让Presenter控制其行为。
+
+总结
+
+　　从臭名昭著的MVC，到MVVM，数据绑定对测试和调试并不友好，而代码复用也存在问题，再到今天过重Presenter的MVP，代码复用仍然存在问题，而Presenter的职责也使得开发人员的重心过多沉溺于如何重构代码之上，甚至久而久之就演变为破窗理论，这些结构都不能够很完美的被接受。
+
+　　The Clean Architecture是改善测试、代码混乱和代码复用问题的明星理论，众多权威人士都对其拥有极高的认可度，而VIPER在IOS系统已获得了更多的认可，VIPER也是对The Clean Architecture的比较美的诠释。
+
+　　VIPER和MVP-Clean还是有非常多的相似点，MVP-Clean更像是VIPE架构，而缺少了一层Router。
+
+　　如果对于组件化来说，Router这层是必不可少的，而MVP-Clean解决了代码复用和测试等问题，VIPER则将二者巧妙并自然地衔接起来，安静地谱写着一篇美妙的乐章。（本章节图片来自网络）
+
+---
+

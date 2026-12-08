@@ -1,0 +1,19 @@
+sitemap.xml
+  s_60aff353c2cd2b::t_a23faf7b5107bb 3,12,18,24,30,36,42,48,54,60,66,72,78,84,90,96,102,108,114,120,126,132,138,144,150
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8-2612081211.86",
+  "base_commit_sha": "abd3b4dea466def7c3c1cc922ebb7b6b90a60256",
+  "prompts": {},
+  "sessions": {
+    "s_60aff353c2cd2b": {
+      "agent_id": {
+        "tool": "antigravity",
+        "id": "ff8a19b7-4ca2-484e-8705-6c881aba9ec8",
+        "model": "gemini-4-hydrogen-high"
+      },
+      "human_author": "liyunpeng <yunpengli@didiglobal.com>"
+    }
+  }
+}
